@@ -203,9 +203,9 @@
         '<h3>Перенос данных</h3>' +
         '<div class="diag ' + diagClass + '" id="syncDiag">' + storageDiagText() + '</div>' +
         '<div class="row"><button type="button" id="syncTest">Проверить сохранение</button></div>' +
-        '<textarea id="syncArea" placeholder="Здесь появятся данные при выгрузке. Для загрузки — вставьте сюда данные и нажмите \u00ABЗагрузить\u00BB."></textarea>' +
+        '<input type="file" id="syncFile" accept=".json,.txt,application/json,text/plain" aria-label="Выбрать резервную копию"><textarea id="syncArea" placeholder="Здесь появятся данные при выгрузке. Для загрузки — вставьте сюда данные и нажмите \u00ABЗагрузить\u00BB."></textarea>' +
         '<div class="row">' +
-          '<button type="button" id="syncExport">Выгрузить данные</button>' +
+          '<button type="button" id="syncExport">Переслать или сохранить файл</button>' +
           '<button type="button" id="syncImport" class="primary">Загрузить данные</button>' +
         '</div>' +
         '<div class="row"><button type="button" id="syncClose">Закрыть</button></div>' +
@@ -243,25 +243,28 @@
       }
     });
 
-    overlay.querySelector('#syncExport').addEventListener('click', function(){
-      window.storage.list('').then(function(res){
-        var keys = ((res && res.keys) || []).filter(function(k){ return k.indexOf('__diag_test__') !== 0; });
-        if (!keys.length){ area.value = '{}'; return; }
-        var dump = {};
-        var chain = Promise.resolve();
-        keys.forEach(function(k){
-          chain = chain.then(function(){
-            return window.storage.get(k).then(function(r){ if (r) dump[k] = r.value; });
-          });
-        });
-        chain.then(function(){
-          area.value = JSON.stringify(dump);
-          area.select();
-          try { document.execCommand('copy'); toast('Данные выгружены и скопированы в буфер.'); }
-          catch(e){ toast('Данные выгружены — скопируйте текст вручную.'); }
-        });
-      });
-    });
+    function shareCrmFile(json, prefix){
+  const name=prefix+'-'+new Date().toISOString().slice(0,10)+'.json';
+  const file=new File([json],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[file]})){
+    return navigator.share({files:[file]}).catch(err=>{if(err.name!=='AbortError') download()});
+  }
+  download();
+  function download(){
+    const url=URL.createObjectURL(file), a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+}
+    overlay.querySelector('#syncFile').onchange=async function(){
+      try{if(this.files[0]) area.value=await this.files[0].text()}catch(e){toast('Не удалось открыть файл.',true)}
+      this.value='';
+    };
+    overlay.querySelector('#syncExport').onclick=function(){
+      try{
+        shareCrmFile(JSON.stringify({'broker-status':JSON.stringify(statusMap)},null,2),'brokery-crm');
+      }catch(e){toast('Не удалось подготовить файл.',true)}
+    };
 
     overlay.querySelector('#syncImport').addEventListener('click', function(){
       var txt = area.value.trim();
