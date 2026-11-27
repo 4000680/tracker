@@ -51,6 +51,9 @@
   }
 
   .lists{display:flex;flex-direction:column;gap:12px;}
+  .lists[hidden], .archive-back[hidden]{display:none;}
+  .archive-back{display:inline-block;margin-bottom:14px;color:var(--accent);text-decoration:none;}
+  .list-card.current{border-radius:12px;background:var(--accent2-soft);}
   a.list-card{
     display:flex; align-items:center; gap:14px;
     background:var(--card); border:1px solid var(--border); border-radius:4px;
@@ -98,13 +101,14 @@
 </head>
 <body>
 <div id="app">
+  <a class="archive-back" id="archiveBack" href="index.html" hidden>← Картотека</a>
   <div class="head">
-    <h1>Картотека рассылки</h1>
+    <h1 id="pageTitle">Картотека рассылки</h1>
     <div class="sub mono" id="today"></div>
     <div class="stamp">КАРТО<br>ТЕКА</div>
   </div>
 
-  <div class="lists">
+  <div class="lists" id="mainLists">
     <a class="list-card br" href="laboratorii.html">
       <div class="tab br"><span>ЛБ</span></div>
       <div class="txt">
@@ -113,6 +117,32 @@
       </div>
       <div class="go">&rarr;</div>
     </a>
+    <a class="list-card as current" href="import/brokery2.html?group=import">
+      <div class="tab as"><span>АВ</span></div>
+      <div class="txt">
+        <div class="title">Контакты Авито</div>
+        <div class="desc">Автосалоны и брокеры · новые контакты и офферы</div>
+      </div>
+      <div class="go">&rarr;</div>
+    </a>
+    <a class="list-card tg" href="telegram.html">
+      <div class="tab tg"><span>ТГ</span></div>
+      <div class="txt">
+        <div class="title">Telegram</div>
+        <div class="desc">Каналы и чаты · 1160 контактов</div>
+      </div>
+      <div class="go">&rarr;</div>
+    </a>
+    <a class="list-card br" href="?view=archive">
+      <div class="tab br"><span>АР</span></div>
+      <div class="txt">
+        <div class="title">Архив</div>
+        <div class="desc">Брокеры, Брокеры 2 и Автосалоны</div>
+      </div>
+      <div class="go">&rarr;</div>
+    </a>
+  </div>
+  <div class="lists" id="archiveLists" hidden>
     <a class="list-card br" href="brokery.html">
       <div class="tab br"><span>БР</span></div>
       <div class="txt">
@@ -121,7 +151,6 @@
       </div>
       <div class="go">&rarr;</div>
     </a>
-
     <a class="list-card as" href="import/brokery2.html">
       <div class="tab as"><span>Б2</span></div>
       <div class="txt">
@@ -130,21 +159,11 @@
       </div>
       <div class="go">&rarr;</div>
     </a>
-
     <a class="list-card as" href="avtosalony.html">
       <div class="tab as"><span>АС</span></div>
       <div class="txt">
         <div class="title">Автосалоны</div>
         <div class="desc">Заказчики · офферы и ответы</div>
-      </div>
-      <div class="go">&rarr;</div>
-    </a>
-
-    <a class="list-card tg" href="telegram.html">
-      <div class="tab tg"><span>ТГ</span></div>
-      <div class="txt">
-        <div class="title">Telegram</div>
-        <div class="desc">Каналы и чаты · 1160 контактов</div>
       </div>
       <div class="go">&rarr;</div>
     </a>
@@ -157,9 +176,26 @@
 </div>
 <script>
 (function(){
+  var archive = new URLSearchParams(location.search).get('view') === 'archive';
+  if (archive){
+    document.title = 'Архив — картотека рассылки';
+    document.getElementById('pageTitle').textContent = 'Архив';
+    document.getElementById('mainLists').hidden = true;
+    document.getElementById('archiveLists').hidden = false;
+    document.getElementById('archiveBack').hidden = false;
+  }
   var tg = window.Telegram && window.Telegram.WebApp;
   if (tg){
-    try { tg.ready(); tg.expand(); tg.BackButton.hide(); } catch(e){}
+    try {
+      tg.ready();
+      tg.expand();
+      if (archive){
+        tg.BackButton.show();
+        tg.BackButton.onClick(function(){ location.href = 'index.html'; });
+      } else {
+        tg.BackButton.hide();
+      }
+    } catch(e){}
   }
   var days = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
   var d = new Date();
