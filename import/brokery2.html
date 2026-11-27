@@ -11,6 +11,21 @@
 .groups a{display:block;padding:10px;text-align:center;text-decoration:none;border-color:transparent;border-radius:10px;font-weight:600}
 .groups a[aria-current="page"]{background:var(--blue);border-color:var(--blue);color:white}
 .current-list .card{border-radius:16px}
+.status-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.status-choice{min-height:42px;padding:6px 8px;border:1px solid currentColor;border-radius:9px;background:var(--status-bg);color:var(--status-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.status-choice[aria-pressed="true"],.current-list .tab.active[data-status]{background:var(--status-ink);border-color:var(--status-ink);color:#fff}
+.status-choice[aria-pressed="true"]::before{content:"✓ "}
+.current-list [data-status="new"]{--status-bg:#e6edf4;--status-ink:#374d66}
+.current-list [data-status="sent"]{--status-bg:#fff0d8;--status-ink:#775019}
+.current-list [data-status="agreed"]{--status-bg:#e3efdf;--status-ink:#325833}
+.current-list [data-status="closed"]{--status-bg:#f7e4e5;--status-ink:#823e48}
+.current-list .tab[data-status]{background:var(--status-bg);color:var(--status-ink)}
+.current-list .tab.active[data-status]{background:var(--status-ink);color:#fff}
+.status-feedback{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:21;display:flex;align-items:center;gap:8px;width:min(420px,calc(100% - 28px));padding:8px 10px 8px 14px;border-radius:12px;background:#23364b;color:#fff;box-shadow:0 5px 22px #0003}
+.status-feedback[hidden]{display:none}
+.status-feedback span{flex:1;font-size:13px}
+.status-feedback button{padding:8px;border:0;border-radius:7px;background:#fff;color:#23364b;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.status-feedback .status-dismiss{background:transparent;color:#fff;font-size:17px}
 .contact-import{margin:0 0 12px}
 .contact-import .btn{padding:8px 12px}
 .offer-picker{width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 16px 52px #17241e33}
@@ -34,6 +49,11 @@
 <div class="toolbar"><input id="search" placeholder="Поиск по продавцу или городу"><select id="city"><option value="">Все города</option></select></div>
 <nav class="tabs" id="tabs"></nav><section class="cards" id="cards"></section><div class="hint" id="storageHint"></div>
 </main><div class="toast" id="toast"></div>
+<div class="status-feedback" id="statusFeedback" hidden>
+  <span id="statusMessage" role="status" aria-live="polite"></span>
+  <button type="button" id="undoStatus">Отменить</button>
+  <button type="button" class="status-dismiss" id="dismissStatus" aria-label="Закрыть уведомление">×</button>
+</div>
 <dialog class="offer-picker" id="offerPicker" aria-labelledby="offerPickerTitle">
   <h2 id="offerPickerTitle">Какое сообщение скопировать?</h2>
   <button type="button" class="btn primary" id="copyFirst" autofocus>Первое сообщение</button>
@@ -194,9 +214,68 @@ function openOffer(){
   else copyOffer(LEGACY_OFFER);
 }
 
+const statusFeedback = document.getElementById('statusFeedback');
+const statusMessage = document.getElementById('statusMessage');
+let lastStatusChange;
+
+function renderStatusControl(id, status) {
+  const safeId = esc(id);
+  if (!group) {
+    return `<select class="status" data-id="${safeId}">${STATUSES.map(([key, label]) =>
+      `<option value="${key}" ${status === key ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
+  }
+  return `<div class="status-actions" role="group" aria-label="Статус контакта">${STATUSES.map(([key, label]) =>
+    `<button type="button" class="status-choice" data-id="${safeId}" data-status="${key}" aria-pressed="${status === key}">${label}</button>`).join('')}</div>`;
+}
+
+async function changeStatus(button) {
+  const {id, status} = button.dataset;
+  const previous = STATE[id]?.status;
+  if ((previous || 'new') === status) return;
+  STATE[id] = {...STATE[id], status};
+  scheduleSave();
+  lastStatusChange = {id, previous};
+  statusFeedback.hidden = false;
+  const label = STATUSES.find(([key]) => key === status)[1];
+  statusMessage.textContent = `Карточка перемещена в «${label}»`;
+
+  const card = button.closest('.card');
+  card.querySelectorAll('.status-choice').forEach(choice => {
+    choice.disabled = true;
+    choice.setAttribute('aria-pressed', String(choice === button));
+  });
+  if (card.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const animation = card.animate(
+      [{opacity: 1, transform: 'translateX(0)'}, {opacity: 0, transform: 'translateX(18px)'}],
+      {duration: 220, easing: 'ease-in', fill: 'forwards'}
+    );
+    await animation.finished.catch(() => {});
+  }
+  if (card.isConnected) render();
+}
+
+document.getElementById('undoStatus').onclick = () => {
+  if (!lastStatusChange) return;
+  const {id, previous} = lastStatusChange;
+  const entry = STATE[id] ?? {};
+  if (previous === undefined) delete entry.status;
+  else entry.status = previous;
+  if (Object.keys(entry).length) STATE[id] = entry;
+  else delete STATE[id];
+  lastStatusChange = undefined;
+  scheduleSave();
+  statusFeedback.hidden = true;
+  render();
+  toast('Прежний статус восстановлен');
+};
+document.getElementById('dismissStatus').onclick = () => {
+  statusFeedback.hidden = true;
+};
+
 function renderTabs(){let counts={};for(const [k] of STATUSES)counts[k]=DATA.filter(x=>(STATE[x.id]?.status||'new')===k).length;document.getElementById('tabs').innerHTML=STATUSES.map(([k,n])=>`<button class="tab ${k===active?'active':''}" data-status="${k}">${n} · ${counts[k]}</button>`).join('');document.getElementById('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{active=b.dataset.status;render()})}
-function render(){renderTabs();let q=document.getElementById('search').value.trim().toLowerCase(),city=document.getElementById('city').value;let items=DATA.filter(x=>(STATE[x.id]?.status||'new')===active).filter(x=>!city||x.cities.includes(city)).filter(x=>!q||(x.name+' '+x.cities.join(' ')).toLowerCase().includes(q));let root=document.getElementById('cards');if(!items.length){root.innerHTML='<div class="empty">В этом разделе карточек нет</div>';return}root.innerHTML=items.map(x=>{let ads=x.ads||[],first=ads[0]||{},note=STATE[x.id]?.note||'';return `<article class="card"><div class="cardtop"><div><div class="name">${esc(x.name)}</div><div class="meta">${esc(x.cities.slice(0,5).join(', '))}${x.cities.length>5?' и ещё '+(x.cities.length-5):''}<br>${group ? esc(first.title || '') : `${x.listingCount} объявл. · ${x.views} просмотров суммарно · сегодня ${x.todayViews||0}`}</div></div><span class="pill">${x.grouping==='description ≥80%'?'Совпадение текста':x.grouping==='same seller name'?'Имя продавца':'Отдельный контакт'}</span></div><div class="actions"><a class="btn primary" href="${esc(first.url||'#')}" target="_blank" rel="noopener">Объявление ↗</a><button class="btn offer" data-copy="${esc(x.id)}">Копировать оффер</button></div><select class="status" data-id="${esc(x.id)}">${STATUSES.map(([k,n])=>`<option value="${k}" ${(STATE[x.id]?.status||'new')===k?'selected':''}>${n}</option>`).join('')}</select><input class="status note" data-note="${esc(x.id)}" value="${esc(note)}" placeholder="Заметка (необязательно)">${ads.length>1?`<details class="ads"><summary>Все объявления (${ads.length})</summary>${ads.map(a=>`<div class="adrow">${esc(a.city)} · ${a.views} просмотров ${a.promotion?'· '+esc(a.promotion):''}<br><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title||'Открыть объявление')} ↗</a></div>`).join('')}</details>`:''}</article>`}).join('');
+function render(){renderTabs();let q=document.getElementById('search').value.trim().toLowerCase(),city=document.getElementById('city').value;let items=DATA.filter(x=>(STATE[x.id]?.status||'new')===active).filter(x=>!city||x.cities.includes(city)).filter(x=>!q||(x.name+' '+x.cities.join(' ')).toLowerCase().includes(q));let root=document.getElementById('cards');if(!items.length){root.innerHTML='<div class="empty">В этом разделе карточек нет</div>';return}root.innerHTML=items.map(x=>{let ads=x.ads||[],first=ads[0]||{},note=STATE[x.id]?.note||'';return `<article class="card"><div class="cardtop"><div><div class="name">${esc(x.name)}</div><div class="meta">${esc(x.cities.slice(0,5).join(', '))}${x.cities.length>5?' и ещё '+(x.cities.length-5):''}<br>${group ? esc(first.title || '') : `${x.listingCount} объявл. · ${x.views} просмотров суммарно · сегодня ${x.todayViews||0}`}</div></div><span class="pill">${x.grouping==='description ≥80%'?'Совпадение текста':x.grouping==='same seller name'?'Имя продавца':'Отдельный контакт'}</span></div><div class="actions"><a class="btn primary" href="${esc(first.url||'#')}" target="_blank" rel="noopener">Объявление ↗</a><button class="btn offer" data-copy="${esc(x.id)}">Копировать оффер</button></div>${renderStatusControl(x.id, STATE[x.id]?.status || 'new')}<input class="status note" data-note="${esc(x.id)}" value="${esc(note)}" placeholder="Заметка (необязательно)">${ads.length>1?`<details class="ads"><summary>Все объявления (${ads.length})</summary>${ads.map(a=>`<div class="adrow">${esc(a.city)} · ${a.views} просмотров ${a.promotion?'· '+esc(a.promotion):''}<br><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title||'Открыть объявление')} ↗</a></div>`).join('')}</details>`:''}</article>`}).join('');
 root.querySelectorAll('select[data-id]').forEach(el=>el.onchange=()=>{STATE[el.dataset.id]={...(STATE[el.dataset.id]||{}),status:el.value};scheduleSave();render()});root.querySelectorAll('[data-note]').forEach(el=>el.oninput=()=>{STATE[el.dataset.note]={...(STATE[el.dataset.note]||{}),note:el.value};scheduleSave()});root.querySelectorAll('[data-copy]').forEach(button => button.onclick = openOffer);
+root.querySelectorAll('.status-choice').forEach(button => button.onclick = () => changeStatus(button));
 }
 
 function saveStatuses(){
