@@ -43,4 +43,32 @@ root.querySelectorAll('select[data-id]').forEach(el=>el.onchange=()=>{STATE[el.d
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{try{await STORE.set(JSON.stringify(STATE))}catch(e){toast('Не удалось сохранить статус в Telegram')}} ,350)}
 async function start(){try{let r=await fetch('brokery2-data.json');let d=await r.json();DATA=d.contacts||[];document.getElementById('total').textContent=DATA.length+' контактов';let cities=[...new Set(DATA.flatMap(x=>x.cities||[]))].sort((a,b)=>a.localeCompare(b,'ru'));document.getElementById('city').innerHTML='<option value="">Все города</option>'+cities.map(c=>`<option>${esc(c)}</option>`).join('');let saved=await STORE.get();if(saved)STATE=JSON.parse(saved);document.getElementById('storageHint').textContent=STORE.cloud?'Статусы сохраняются в облаке Telegram.':'Открыто вне Telegram: статусы сохранены в браузере этого устройства.';render()}catch(e){document.getElementById('cards').innerHTML='<div class="empty">Не удалось загрузить список. Обновите страницу.</div>'}}
 document.getElementById('search').oninput=render;document.getElementById('city').onchange=render;start();
-</script></body></html>
+</script>
+<style>
+#syncButton{position:fixed;right:16px;bottom:18px;width:48px;height:48px;border:0;border-radius:50%;background:#2c3e63;color:#fff;font-size:22px;box-shadow:0 3px 12px #0003;z-index:20}
+#syncModal{display:none;position:fixed;inset:0;background:#0006;z-index:30;align-items:flex-end;justify-content:center}
+#syncModal.open{display:flex}#syncPanel{background:#fbfbf6;width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:18px;max-height:82vh;overflow:auto}
+#syncPanel h2{font-size:18px;margin:0 0 8px}#syncPanel p{font-size:13px;color:#56695f;line-height:1.5}
+#syncText{width:100%;height:130px;padding:10px;border:1px solid #d9dbc9;border-radius:7px;font:11px monospace}
+.syncActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.syncActions button{flex:1;min-width:130px;padding:11px 8px;border:1px solid #d9dbc9;border-radius:7px;background:white;color:#17241e;font-weight:600}
+.syncActions .syncPrimary{background:#2c3e63;color:#fff;border-color:#2c3e63}#syncClose{margin-top:10px;width:100%;padding:10px;border:0;background:transparent;color:#56695f}
+</style>
+<button id="syncButton" aria-label="Выгрузка и загрузка CRM" title="Выгрузка и загрузка CRM">⇅</button>
+<div id="syncModal"><section id="syncPanel"><h2>Перенос CRM</h2><p>Выгрузите статусы и заметки в файл. Чтобы восстановить их, выберите ранее выгруженный файл или вставьте данные в поле.</p>
+<textarea id="syncText" placeholder="Здесь появятся данные выгрузки. Также можно вставить сюда JSON-файл для загрузки."></textarea>
+<div class="syncActions"><button id="syncExport" class="syncPrimary">Выгрузить в файл</button><button id="syncCopy">Скопировать данные</button></div>
+<div class="syncActions"><button id="syncChoose">Выбрать файл</button><button id="syncImport" class="syncPrimary">Загрузить данные</button></div>
+<input id="syncFile" type="file" accept="application/json,.json" hidden><button id="syncClose">Закрыть</button></section></div>
+<script>
+const syncModal=document.getElementById('syncModal'),syncText=document.getElementById('syncText');
+document.getElementById('syncButton').onclick=()=>syncModal.classList.add('open');
+document.getElementById('syncClose').onclick=()=>syncModal.classList.remove('open');
+syncModal.onclick=e=>{if(e.target===syncModal)syncModal.classList.remove('open')};
+function exportState(){return JSON.stringify({app:'broker2',version:1,exportedAt:new Date().toISOString(),statuses:STATE},null,2)}
+document.getElementById('syncExport').onclick=()=>{syncText.value=exportState();const blob=new Blob([syncText.value],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='brokery2-crm-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Файл CRM выгружен')};
+document.getElementById('syncCopy').onclick=async()=>{syncText.value=exportState();try{await navigator.clipboard.writeText(syncText.value);toast('Данные скопированы')}catch(e){syncText.focus();syncText.select();document.execCommand('copy');toast('Данные скопированы')}};
+document.getElementById('syncChoose').onclick=()=>document.getElementById('syncFile').click();
+document.getElementById('syncFile').onchange=async e=>{const file=e.target.files[0];if(file)syncText.value=await file.text()};
+document.getElementById('syncImport').onclick=async()=>{try{const parsed=JSON.parse(syncText.value);const imported=parsed.statuses||parsed;if(!imported||typeof imported!=='object'||Array.isArray(imported))throw new Error('Неверный формат');const valid=Object.fromEntries(Object.entries(imported).filter(([id,v])=>DATA.some(c=>c.id===id)&&v&&typeof v==='object'));if(!Object.keys(valid).length&&Object.keys(imported).length)throw new Error('В файле нет карточек этого списка');STATE=valid;await STORE.set(JSON.stringify(STATE));render();toast('Статусы загружены')}catch(e){toast('Не удалось загрузить: проверьте файл JSON')}};
+</script>
+</body></html>
