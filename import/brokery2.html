@@ -233,9 +233,17 @@ async function start(){
       : 'Открыто вне Telegram: статусы сохранены в браузере этого устройства.';
     if (group) {
       const savedContacts = await CONTACT_STORE.get();
-      showContacts(savedContacts ? parseContacts(savedContacts)[group] : []);
-      if (!savedContacts) {
-        document.getElementById('cards').innerHTML = '<div class="empty">Загрузите файл контактов Авито, чтобы открыть оба списка.</div>';
+      if (savedContacts) {
+        showContacts(parseContacts(savedContacts)[group]);
+      } else {
+        const response = await fetch('avito-nov2026.json');
+        if (response.status === 404) {
+          showContacts([]);
+          document.getElementById('cards').innerHTML = '<div class="empty">Загрузите файл контактов Авито, чтобы открыть оба списка.</div>';
+        } else {
+          if (!response.ok) throw new Error('Ошибка загрузки карточек');
+          showContacts(parseContacts(await response.text())[group]);
+        }
       }
     } else {
       const response = await fetch('brokery2-data.json');
