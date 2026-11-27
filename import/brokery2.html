@@ -56,16 +56,29 @@ document.getElementById('search').oninput=render;document.getElementById('city')
 <button id="syncButton" aria-label="Выгрузка и загрузка CRM" title="Выгрузка и загрузка CRM">⇅</button>
 <div id="syncModal"><section id="syncPanel"><h2>Перенос CRM</h2><p>Выгрузите статусы и заметки в файл. Чтобы восстановить их, выберите ранее выгруженный файл или вставьте данные в поле.</p>
 <textarea id="syncText" placeholder="Здесь появятся данные выгрузки. Также можно вставить сюда JSON-файл для загрузки."></textarea>
-<div class="syncActions"><button id="syncExport" class="syncPrimary">Выгрузить в файл</button><button id="syncCopy">Скопировать данные</button></div>
+<div class="syncActions"><button id="syncExport" class="syncPrimary">Переслать или сохранить файл</button><button id="syncCopy">Скопировать данные</button></div>
 <div class="syncActions"><button id="syncChoose">Выбрать файл</button><button id="syncImport" class="syncPrimary">Загрузить данные</button></div>
-<input id="syncFile" type="file" accept="application/json,.json" hidden><button id="syncClose">Закрыть</button></section></div>
+<input id="syncFile" type="file" accept="application/json,.json,.txt,text/plain" hidden><button id="syncClose">Закрыть</button></section></div>
 <script>
 const syncModal=document.getElementById('syncModal'),syncText=document.getElementById('syncText');
 document.getElementById('syncButton').onclick=()=>syncModal.classList.add('open');
 document.getElementById('syncClose').onclick=()=>syncModal.classList.remove('open');
 syncModal.onclick=e=>{if(e.target===syncModal)syncModal.classList.remove('open')};
 function exportState(){return JSON.stringify({app:'broker2',version:1,exportedAt:new Date().toISOString(),statuses:STATE},null,2)}
-document.getElementById('syncExport').onclick=()=>{syncText.value=exportState();const blob=new Blob([syncText.value],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='brokery2-crm-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Файл CRM выгружен')};
+function shareCrmFile(json, prefix){
+  const name=prefix+'-'+new Date().toISOString().slice(0,10)+'.json';
+  const file=new File([json],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[file]})){
+    return navigator.share({files:[file]}).catch(err=>{if(err.name!=='AbortError') download()});
+  }
+  download();
+  function download(){
+    const url=URL.createObjectURL(file), a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+}
+document.getElementById('syncExport').onclick=()=>{if(!DATA.length){toast('Подождите, пока загрузятся карточки');return}try{shareCrmFile(exportState(),'brokery2-crm')}catch(e){toast('Не удалось подготовить файл')}};
 document.getElementById('syncCopy').onclick=async()=>{syncText.value=exportState();try{await navigator.clipboard.writeText(syncText.value);toast('Данные скопированы')}catch(e){syncText.focus();syncText.select();document.execCommand('copy');toast('Данные скопированы')}};
 document.getElementById('syncChoose').onclick=()=>document.getElementById('syncFile').click();
 document.getElementById('syncFile').onchange=async e=>{const file=e.target.files[0];if(file)syncText.value=await file.text()};
