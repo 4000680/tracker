@@ -6,6 +6,8 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#eceee6;--card:#fbfbf6;--ink:#17241e;--soft:#56695f;--line:#d9dbc9;--blue:#2c3e63;--green:#3f5d3a;--red:#8c3d35}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}#app{max-width:760px;margin:auto;padding:18px 14px 50px}.head{border-bottom:1px solid var(--line);padding:5px 0 15px;margin-bottom:15px}.head h1{font-size:23px;margin:0 0 5px}.sub{font-size:12px;color:var(--soft)}.back{color:var(--blue);text-decoration:none;font-size:13px;display:inline-block;margin-bottom:10px}.summary{background:var(--card);border:1px solid var(--line);padding:12px;border-radius:8px;margin-bottom:12px;font-size:13px;color:var(--soft)}.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.toolbar input,.toolbar select{min-width:0;padding:11px;border:1px solid var(--line);background:var(--card);border-radius:7px;font-size:14px;color:var(--ink)}.tabs{display:flex;gap:6px;overflow:auto;padding:2px 0 10px}.tab{white-space:nowrap;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:8px 11px;color:var(--ink);font-size:12px}.tab.active{background:var(--blue);border-color:var(--blue);color:white}.cards{display:grid;gap:10px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:13px}.cardtop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.name{font-weight:700;font-size:16px;overflow-wrap:anywhere}.meta{color:var(--soft);font-size:12px;line-height:1.5;margin-top:5px}.pill{font-size:10px;padding:4px 7px;border-radius:12px;background:#e2e6f0;color:var(--blue);white-space:nowrap}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}.btn{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#fff;color:var(--ink);text-decoration:none;font-size:12px;cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn.offer{background:#e3eae0;border-color:#d2ddce;color:#294328}.status{margin-top:10px;width:100%;padding:10px;border-radius:6px;border:1px solid var(--line);background:white;font-size:14px}.ads{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.ads summary{font-size:12px;color:var(--blue);cursor:pointer}.adrow{font-size:12px;margin:8px 0;line-height:1.45}.adrow a{color:var(--blue)}.empty{text-align:center;color:var(--soft);padding:30px}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#17241e;color:#fff;padding:10px 15px;border-radius:20px;font-size:13px;display:none}.hint{font-size:11px;color:var(--soft);margin:10px 2px}@media(min-width:600px){.cards{grid-template-columns:1fr 1fr}}
+.broker-offers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;flex-basis:100%}
+.broker-offers .btn{min-height:42px;font-weight:600}
 .groups{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0;padding:5px;background:#e1e6df;border-radius:14px}
 .groups[hidden]{display:none}
 .groups a{display:block;padding:10px;text-align:center;text-decoration:none;border-color:transparent;border-radius:10px;font-weight:600}
@@ -83,14 +85,7 @@ const FIRST_OFFERS = {
 • Перевожу ЭПТС в действующие для машин, которые возвращаются в Россию — 20 000 ₽.
 
 Если есть машины в работе, могу взять весь объём или начать с одной-двух на пробу. Оплата по факту. Есть сейчас машина, которую нужно посчитать?`,
-  docs: `Здравствуйте! В идеале тут должен писать клиент, но рискну 🙂 Я Владимир, тоже брокер.
 
-• Коммерческий утиль по ТПО — 8 000 ₽, срок 1–2 дня.
-• Льготный по ТПО — 13 000 ₽.
-• Льготный по скану или без ТПО — от 20 000 ₽.
-• По декларации с доплатой, КЗ-сборка — 20 000 ₽. Также делаю расчёты.
-
-Могу взять одну-две заявки на пробу. Оплата по факту.`,
 };
 const SECOND_OFFER = `Ещё могу помочь с оформлением:
 
@@ -101,9 +96,19 @@ const SECOND_OFFER = `Ещё могу помочь с оформлением:
 • Перевожу ЭПТС в действующие для машин, которые возвращаются в Россию — 20 000 ₽.
 • Списываю утильсбор по спецтехнике — 20 000 ₽.
 • Таможенная очистка в Петербурге, Одинцово, Нижнем Новгороде и Ростове — 55 000 ₽.`;
-const STATUSES=[['new','Новые'],['sent','Написал'],['agreed','Договорился'],['closed','Отказ / не тема']];
 const requestedGroup = new URLSearchParams(location.search).get('group');
 const group = requestedGroup === 'docs' || requestedGroup === 'import' ? requestedGroup : null;
+const STATUSES = [
+  ['new', 'Новые'], ['sent', 'Написал'],
+  ['agreed', group === 'docs' ? 'Договорились' : 'Договорился'],
+  ['closed', group === 'docs' ? 'Отказ' : 'Отказ / не тема'],
+];
+const BROKER_SERVICE = 'Списываем любой утильсбор. Оптовые цены от 8 000 ₽, коммерческий по ТПО — 8 000 ₽ за оформление.';
+const BROKER_REMINDER_SERVICE = 'Списываем любой Утильсбор. Коммерческий по ТПО — 8 000 ₽ за оформление.';
+const BROKER_BOT = 'Есть бот: считает утильсбор, пени и таможенные платежи. В нём можно искать шаблоны СЭП по мощности в кВт. Если интересно, скину ссылку.';
+const BROKER_CONTACT = 'Оставлю свой номер на будущее — +79310092482. Владимир. Если понадобится помощь с Утильсбором, я на связи.';
+let brokerContacts;
+let archives;
 const KEY = group ? 'broker2_nov2026_' + group + '_status_v1' : 'broker2_status_v1';
 let DATA=[],STATE={},active='new',saveTimer;
 let pendingSave = Promise.resolve();
@@ -140,7 +145,7 @@ if (group) {
     try {
       const contacts = parseContacts(await file.text());
       await CONTACT_STORE.set(JSON.stringify(contacts));
-      showContacts(contacts[group]);
+      showContacts(resolveContacts(contacts[group]));
       toast('Оба списка контактов загружены');
     } catch {
       toast('Не удалось загрузить контакты. Проверьте файл и повторите попытку.');
@@ -171,6 +176,70 @@ function parseContacts(text) {
     });
   }
   return contacts;
+}
+
+async function loadBrokerArchives() {
+  const [logic, firstPage, second, firstState, secondState] = await Promise.all([
+    import('./broker-contacts.mjs'),
+    fetch('../brokery.html').then(response => {
+      if (!response.ok) throw new Error('Не удалось открыть «Брокеры»');
+      return response.text();
+    }),
+    fetch('brokery2-data.json').then(response => {
+      if (!response.ok) throw new Error('Не удалось открыть «Брокеры 2»');
+      return response.json();
+    }),
+    loadFirstArchiveState(),
+    adaptStorage('broker2_status_v1').get(),
+  ]);
+  brokerContacts = logic;
+  archives = {
+    firstContacts: logic.readFirstBrokerArchive(firstPage),
+    secondContacts: second.contacts,
+    first: firstState,
+    second: JSON.parse(secondState || '{}'),
+  };
+}
+
+async function loadFirstArchiveState() {
+  const key = 'broker-status';
+  const fallback = () => JSON.parse(localStorage.getItem('st_' + key) || '{}');
+  if (!STORE.cloud) return fallback();
+
+  const storage = tg.CloudStorage;
+  const getItems = keys => new Promise((resolve, reject) => {
+    storage.getItems(keys, (error, items) => error ? reject(error) : resolve(items));
+  });
+  const sanitized = key.replace(/[^A-Za-z0-9_-]/g, '_');
+  const meta = 'm_' + sanitized;
+  const info = (await getItems([meta]))[meta];
+  if (!info) return fallback();
+  const count = Number.parseInt(info, 10);
+  if (!Number.isInteger(count) || count < 1 || count > 1024) throw new Error('Повреждён архив');
+  const keys = Array.from({length: count}, (_, index) => 'c_' + sanitized + '_' + index);
+  let value = '';
+  for (let index = 0; index < keys.length; index += 50) {
+    const batch = keys.slice(index, index + 50);
+    const parts = await getItems(batch);
+    value += batch.map(key => {
+      if (typeof parts[key] !== 'string' || !parts[key]) throw new Error('Не хватает данных архива');
+      return parts[key];
+    }).join('');
+  }
+  return JSON.parse(value);
+}
+
+function resolveContacts(current) {
+  return brokerContacts
+    ? brokerContacts.mergeBrokerContacts(current, archives.firstContacts, archives.secondContacts)
+    : current;
+}
+
+function contactState(contact) {
+  if (!brokerContacts) return STATE[contact.id] || {status: 'new'};
+  return brokerContacts.brokerContactState(contact, {
+    current: STATE, first: archives.first, second: archives.second,
+  });
 }
 
 function showContacts(contacts) {
@@ -214,6 +283,28 @@ function openOffer(){
   else copyOffer(LEGACY_OFFER);
 }
 
+function brokerOfferButtons(contact, status) {
+  if (group !== 'docs') {
+    return `<button class="btn offer" data-copy="${esc(contact.id)}">Копировать оффер</button>`;
+  }
+  const offer = status === 'new' ? 'first' : 'reminder';
+  const label = status === 'new' ? 'Оффер 1 · Первое' : 'Оффер 1 · Напоминание';
+  return `<div class="broker-offers">
+    <button class="btn offer" data-broker-offer="${offer}">${label}</button>
+    <button class="btn offer" data-broker-offer="contact">Оффер 2 · Контакт</button>
+  </div>`;
+}
+
+function copyBrokerOffer(offer) {
+  if (offer === 'contact') return copyOffer(BROKER_CONTACT);
+  const isFirst = offer === 'first';
+  const intro = isFirst
+    ? 'Добрый день! Владимир, «Грани».'
+    : 'Добрый день! Ранее писал вам по утильсбору. Напомню о себе.';
+  const service = isFirst ? BROKER_SERVICE : BROKER_REMINDER_SERVICE;
+  return copyOffer([intro, service, BROKER_BOT].join('\n\n'));
+}
+
 const statusFeedback = document.getElementById('statusFeedback');
 const statusMessage = document.getElementById('statusMessage');
 let lastStatusChange;
@@ -231,7 +322,7 @@ function renderStatusControl(id, status) {
 async function changeStatus(button) {
   const {id, status} = button.dataset;
   const previous = STATE[id]?.status;
-  if ((previous || 'new') === status) return;
+  if ((contactState(DATA.find(contact => contact.id === id)).status || 'new') === status) return;
   STATE[id] = {...STATE[id], status};
   scheduleSave();
   lastStatusChange = {id, previous};
@@ -272,10 +363,13 @@ document.getElementById('dismissStatus').onclick = () => {
   statusFeedback.hidden = true;
 };
 
-function renderTabs(){let counts={};for(const [k] of STATUSES)counts[k]=DATA.filter(x=>(STATE[x.id]?.status||'new')===k).length;document.getElementById('tabs').innerHTML=STATUSES.map(([k,n])=>`<button class="tab ${k===active?'active':''}" data-status="${k}">${n} · ${counts[k]}</button>`).join('');document.getElementById('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{active=b.dataset.status;render()})}
-function render(){renderTabs();let q=document.getElementById('search').value.trim().toLowerCase(),city=document.getElementById('city').value;let items=DATA.filter(x=>(STATE[x.id]?.status||'new')===active).filter(x=>!city||x.cities.includes(city)).filter(x=>!q||(x.name+' '+x.cities.join(' ')).toLowerCase().includes(q));let root=document.getElementById('cards');if(!items.length){root.innerHTML='<div class="empty">В этом разделе карточек нет</div>';return}root.innerHTML=items.map(x=>{let ads=x.ads||[],first=ads[0]||{},note=STATE[x.id]?.note||'';return `<article class="card"><div class="cardtop"><div><div class="name">${esc(x.name)}</div><div class="meta">${esc(x.cities.slice(0,5).join(', '))}${x.cities.length>5?' и ещё '+(x.cities.length-5):''}<br>${group ? esc(first.title || '') : `${x.listingCount} объявл. · ${x.views} просмотров суммарно · сегодня ${x.todayViews||0}`}</div></div><span class="pill">${x.grouping==='description ≥80%'?'Совпадение текста':x.grouping==='same seller name'?'Имя продавца':'Отдельный контакт'}</span></div><div class="actions"><a class="btn primary" href="${esc(first.url||'#')}" target="_blank" rel="noopener">Объявление ↗</a><button class="btn offer" data-copy="${esc(x.id)}">Копировать оффер</button></div>${renderStatusControl(x.id, STATE[x.id]?.status || 'new')}<input class="status note" data-note="${esc(x.id)}" value="${esc(note)}" placeholder="Заметка (необязательно)">${ads.length>1?`<details class="ads"><summary>Все объявления (${ads.length})</summary>${ads.map(a=>`<div class="adrow">${esc(a.city)} · ${a.views} просмотров ${a.promotion?'· '+esc(a.promotion):''}<br><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title||'Открыть объявление')} ↗</a></div>`).join('')}</details>`:''}</article>`}).join('');
+function renderTabs(){let counts={};for(const [k] of STATUSES)counts[k]=DATA.filter(x=>(contactState(x).status||'new')===k).length;document.getElementById('tabs').innerHTML=STATUSES.map(([k,n])=>`<button class="tab ${k===active?'active':''}" data-status="${k}">${n} · ${counts[k]}</button>`).join('');document.getElementById('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{active=b.dataset.status;render()})}
+function render(){renderTabs();let q=document.getElementById('search').value.trim().toLowerCase(),city=document.getElementById('city').value;let items=DATA.filter(x=>(contactState(x).status||'new')===active).filter(x=>!city||x.cities.includes(city)).filter(x=>!q||(x.name+' '+x.cities.join(' ')).toLowerCase().includes(q));let root=document.getElementById('cards');if(!items.length){root.innerHTML='<div class="empty">В этом разделе карточек нет</div>';return}root.innerHTML=items.map(x=>{let ads=x.ads||[],first=ads[0]||{},state=contactState(x),note=state.note||'';return `<article class="card"><div class="cardtop"><div><div class="name">${esc(x.name)}</div><div class="meta">${esc(x.cities.slice(0,5).join(', '))}${x.cities.length>5?' и ещё '+(x.cities.length-5):''}<br>${group ? esc(first.title || '') : `${x.listingCount} объявл. · ${x.views} просмотров суммарно · сегодня ${x.todayViews||0}`}</div></div><span class="pill">${x.grouping==='description ≥80%'?'Совпадение текста':x.grouping==='same seller name'?'Имя продавца':'Отдельный контакт'}</span></div><div class="actions">${first.url ? `<a class="btn primary" href="${esc(first.url)}" target="_blank" rel="noopener">Объявление ↗</a>` : ''}${brokerOfferButtons(x, state.status || 'new')}</div>${renderStatusControl(x.id, state.status || 'new')}<input class="status note" data-note="${esc(x.id)}" value="${esc(note)}" placeholder="Заметка (необязательно)">${ads.length>1?`<details class="ads"><summary>Все объявления (${ads.length})</summary>${ads.map(a=>`<div class="adrow">${[a.city, typeof a.views === 'number' ? a.views + ' просмотров' : '', a.promotion].filter(Boolean).map(esc).join(' · ')}<br><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title||'Открыть объявление')} ↗</a></div>`).join('')}</details>`:''}</article>`}).join('');
 root.querySelectorAll('select[data-id]').forEach(el=>el.onchange=()=>{STATE[el.dataset.id]={...(STATE[el.dataset.id]||{}),status:el.value};scheduleSave();render()});root.querySelectorAll('[data-note]').forEach(el=>el.oninput=()=>{STATE[el.dataset.note]={...(STATE[el.dataset.note]||{}),note:el.value};scheduleSave()});root.querySelectorAll('[data-copy]').forEach(button => button.onclick = openOffer);
 root.querySelectorAll('.status-choice').forEach(button => button.onclick = () => changeStatus(button));
+root.querySelectorAll('[data-broker-offer]').forEach(button => {
+  button.onclick = () => copyBrokerOffer(button.dataset.brokerOffer);
+});
 }
 
 function saveStatuses(){
@@ -311,17 +405,18 @@ async function start(){
       ? 'Статусы сохраняются в облаке Telegram.'
       : 'Открыто вне Telegram: статусы сохранены в браузере этого устройства.';
     if (group) {
+      if (group === 'docs') await loadBrokerArchives();
       const savedContacts = await CONTACT_STORE.get();
       if (savedContacts) {
-        showContacts(parseContacts(savedContacts)[group]);
+        showContacts(resolveContacts(parseContacts(savedContacts)[group]));
       } else {
         const response = await fetch('avito-nov2026.json');
         if (response.status === 404) {
-          showContacts([]);
-          document.getElementById('cards').innerHTML = '<div class="empty">Загрузите файл контактов Авито, чтобы открыть оба списка.</div>';
+          showContacts(resolveContacts([]));
+          if (!DATA.length) document.getElementById('cards').innerHTML = '<div class="empty">Загрузите файл контактов Авито, чтобы открыть оба списка.</div>';
         } else {
           if (!response.ok) throw new Error('Ошибка загрузки карточек');
-          showContacts(parseContacts(await response.text())[group]);
+          showContacts(resolveContacts(parseContacts(await response.text())[group]));
         }
       }
     } else {
